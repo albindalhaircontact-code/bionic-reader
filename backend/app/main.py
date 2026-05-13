@@ -11,7 +11,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from . import quantum
-from .calibration import CalibrationRequest, CalibrationResult, calibrate
 from .exporters import SUPPORTED_EXPORTS, get_exporter
 from .inplace import SUPPORTED_INPLACE, get_inplace_exporter
 from .models import BionicSettings, ExportRequest
@@ -24,8 +23,11 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 
 app = FastAPI(
     title="Bionic Reader Pro API",
-    version="0.1.0",
-    description="Convert PDF/DOCX/TXT/EPUB/HTML/MD/RTF into ADHD-friendly bionic reading format.",
+    version="0.2.0",
+    description=(
+        "Bionic reading transformer (PDF/DOCX/TXT/EPUB/HTML/MD/RTF) + "
+        "Intention Studio (Mistral chat over quantum entropy)."
+    ),
 )
 
 app.add_middleware(
@@ -136,21 +138,6 @@ async def export_inplace(
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
-
-
-# ---------------------------------------------------------------------------
-# Guided-mode v2 onboarding calibration
-# ---------------------------------------------------------------------------
-@app.post("/api/profile/calibrate", response_model=CalibrationResult)
-def profile_calibrate(req: CalibrationRequest) -> CalibrationResult:
-    """Score the guided-mode v2 wizard responses.
-
-    Combines the ASRS-v1.1 screener, the PVT vigilance task, and the
-    short reading test into a recommended `ReadingProfile` plus
-    interpretable dimensional metrics and a natural-language rationale.
-    See `app/calibration.py` for the full design + literature notes.
-    """
-    return calibrate(req)
 
 
 # ---------------------------------------------------------------------------

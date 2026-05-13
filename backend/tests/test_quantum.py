@@ -16,10 +16,12 @@ import pytest
 
 from app.quantum import (
     ARCHETYPES,
+    BAND_RECIPES,
     EmitRequest,
     ReceiveRequest,
     _entropy_signature,
     _pick_archetype,
+    _wave_recipe_for,
     emit,
     fetch_entropy,
     receive,
@@ -78,5 +80,55 @@ def test_receive_returns_an_archetype() -> None:
         s = await receive(ReceiveRequest(question=""))
         assert s.archetype["code"]
         assert s.message
+
+    asyncio.run(_run())
+
+
+def test_every_archetype_has_a_band_recipe() -> None:
+    """Every archetype's `band` field must map to a known BAND_RECIPES key."""
+    for a in ARCHETYPES:
+        band = a.get("band")
+        assert band in BAND_RECIPES, f"archetype {a['code']} uses unknown band {band!r}"
+
+
+def test_wave_recipe_includes_carrier_and_offset() -> None:
+    """The recipe returned to the client must contain everything Web Audio needs."""
+    a = ARCHETYPES[0]  # Patience, alpha
+    recipe = _wave_recipe_for(a, b"\x00" * 32)
+    for key in (
+        "carrier_hz",
+        "binaural_offset_hz",
+        "isochronic_hz",
+        "visual_hz",
+        "bourdon_hz",
+        "bourdon_gain_db",
+        "duration_s",
+        "band",
+        "label",
+    ):
+        assert key in recipe, f"missing recipe field: {key}"
+    assert recipe["band"] == "alpha"
+    assert recipe["binaural_offset_hz"] == 10.0
+
+
+def test_schumann_band_is_not_jittered() -> None:
+    """7.83 Hz must stay exact — that's the whole point of the Schumann band."""
+    schumann_archetype = next(a for a in ARCHETYPES if a["band"] == "schumann")
+    r1 = _wave_recipe_for(schumann_archetype, b"\x00" * 32)
+    r2 = _wave_recipe_for(schumann_archetype, b"\xff" * 32)
+    assert r1["carrier_hz"] == r2["carrier_hz"] == 256.0
+    assert r1["isochronic_hz"] == r2["isochronic_hz"] == 7.83
+
+
+def test_emit_returns_recipe() -> None:
+    """emit() must include a fully-formed recipe so the client can play it."""
+
+    async def _run() -> None:
+        s = await emit(EmitRequest(intention="Test recipe inclusion."))
+        assert s.recipe.binaural_offset_hz > 0
+        assert s.recipe.carrier_hz > 0
+        assert s.recipe.bourdon_hz == 528.0
+        assert s.recipe.duration_s > 0
+        assert s.mode == "emit"
 
     asyncio.run(_run())

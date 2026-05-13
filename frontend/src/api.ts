@@ -103,79 +103,48 @@ async function safeDetail(res: Response): Promise<string | null> {
 }
 
 // ---------------------------------------------------------------------------
-// Guided-mode v2 calibration
+// Intention Studio (quantum-entropy chat émetteur · récepteur)
 // ---------------------------------------------------------------------------
-export interface ASRSResponse {
-  question_id: number
-  value: number
+
+export interface WaveRecipe {
+  band: string
+  carrier_hz: number
+  binaural_offset_hz: number
+  isochronic_hz: number
+  visual_hz: number
+  bourdon_hz: number
+  bourdon_gain_db: number
+  duration_s: number
+  label: string
 }
 
-export interface PVTResult {
-  mean_rt_ms: number | null
-  median_rt_ms: number | null
-  lapses: number
-  false_starts: number
-  trials: number
-}
-
-export interface ReadingTestResult {
-  words: number
-  elapsed_ms: number
-  self_reported_difficulty: number | null
-}
-
-export interface CalibrationRequestBody {
-  asrs: ASRSResponse[]
-  pvt: PVTResult | null
-  reading: ReadingTestResult | null
-}
-
-export interface CalibrationResponse {
-  profile: 'apaise' | 'equilibre' | 'concentre' | 'sprint'
-  affinities: { apaise: number; equilibre: number; concentre: number; sprint: number }
-  dimensions: {
-    inattention: number
-    hyperactivity_impulsivity: number
-    working_memory: number
-    processing_speed: number
-    distraction_sensitivity: number
-  }
-  rationale: string
-  confidence: number
-  asrs_positive: boolean
-  reading_wpm: number | null
-}
-
-export async function calibrateProfile(body: CalibrationRequestBody): Promise<CalibrationResponse> {
-  const res = await fetch(`${API_BASE}/api/profile/calibrate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const detail = await safeDetail(res)
-    throw new Error(detail ?? `Calibration failed (${res.status})`)
-  }
-  return (await res.json()) as CalibrationResponse
-}
-
-// ---------------------------------------------------------------------------
-// Intention Studio (quantum-entropy wave emitter / receiver)
-// ---------------------------------------------------------------------------
 export interface WaveSignal {
-  archetype: { code: string; name: string; tone: string; reflection: string }
+  archetype: {
+    code: string
+    name: string
+    tone: string
+    band: string
+    reflection: string
+  }
   message: string
   signature: string
   source: 'anu_qrng' | 'os_csprng'
   used_llm: boolean
   timestamp: number
+  recipe: WaveRecipe
+  mode: 'emit' | 'receive'
 }
 
-export async function emitWave(intention: string): Promise<WaveSignal> {
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export async function emitWave(intention: string, history: ChatTurn[] = []): Promise<WaveSignal> {
   const res = await fetch(`${API_BASE}/api/wave/emit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ intention }),
+    body: JSON.stringify({ intention, history }),
   })
   if (!res.ok) {
     const detail = await safeDetail(res)
@@ -184,11 +153,14 @@ export async function emitWave(intention: string): Promise<WaveSignal> {
   return (await res.json()) as WaveSignal
 }
 
-export async function receiveWave(question: string): Promise<WaveSignal> {
+export async function receiveWave(
+  question: string,
+  history: ChatTurn[] = [],
+): Promise<WaveSignal> {
   const res = await fetch(`${API_BASE}/api/wave/receive`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, history }),
   })
   if (!res.ok) {
     const detail = await safeDetail(res)

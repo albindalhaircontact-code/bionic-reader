@@ -50,19 +50,11 @@ export type ThemeChoice =
 /**
  * App mode — drives top-level navigation.
  *
- *   welcome   → first-launch landing page (Guided / Expert / Intention).
- *   guided    → onboarding v2 wizard + simplified 3-button reading shell.
- *   expert    → full toolbar (the original UI), all knobs visible.
- *   intention → wave / quantum-entropy "intention studio" (émetteur / récepteur).
+ *   welcome   → first-launch landing page (Reader / Intention).
+ *   reader    → the full bionic reading interface (formerly "expert").
+ *   intention → wave / quantum-entropy chat (émetteur · récepteur).
  */
-export type AppMode = 'welcome' | 'guided' | 'expert' | 'intention'
-
-/**
- * Reading profile picked by the onboarding quiz (in Guided mode).
- *
- * Each profile maps to a coherent settings preset. See PRESETS in store.ts.
- */
-export type ReadingProfile = 'apaise' | 'equilibre' | 'concentre' | 'sprint' | null
+export type AppMode = 'welcome' | 'reader' | 'intention'
 
 /**
  * Export targets.

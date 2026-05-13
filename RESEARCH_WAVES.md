@@ -90,67 +90,120 @@ l'univers ». Le langage UI est strictement « sensation », « accompagnement �
 
 ---
 
-## 5. Capacités matérielles iPhone 13 Pro Max — ce qu'on peut *vraiment* utiliser depuis Safari
+## 5. Capacités matérielles iPhone 16 Pro Max — ce qu'on peut *vraiment* utiliser
 
-L'utilisateur a un iPhone 13 Pro Max. Voici l'inventaire technique réel
-(Apple support 111870) et ce que le navigateur expose :
+L'utilisateur cible un iPhone 16 Pro Max (puce **A18 Pro**, écran OLED LTPO
+ProMotion 120 Hz, second-gen Taptic Engine, IMU 6 axes Bosch, baromètre,
+Dual-camera Pro avec capteur 48 MP + télé 5x). Comme on livre l'app via
+**Capacitor** (WKWebView + plugins natifs, pas Safari générique), on a accès
+à bien plus de capteurs que dans le simple navigateur. Voici l'inventaire
+réel et ce que le compte Apple **gratuit** (signature 7 jours via Sideloadly)
+autorise sans entitlement payant.
 
-| Capteur / émetteur | Présent sur l'appareil | Accessible depuis Safari Web ? |
+| Capteur / émetteur | Présent sur 16 Pro Max | Capacitor + compte gratuit ? |
 |---|---|---|
-| Accéléromètre 3 axes | Oui | **Oui** (DeviceMotion, après permission iOS 13+) |
-| Gyroscope 3 axes | Oui | **Oui** (DeviceOrientation, après permission) |
-| Magnétomètre (boussole) | Oui | Partiel (alpha brut, pas la valeur calibrée µT) |
-| Baromètre | Oui | Non (pas d'API web) |
-| Capteur de proximité / luminosité ambiante | Oui | Non (pas d'API web utile) |
-| Caméra grand-angle + télé + ultra grand-angle | Oui | Oui via `getUserMedia` |
-| Scanner LiDAR | Oui | **Non** (réservé apps natives ARKit) |
-| Puce U1 (Ultra-Wideband, 6.24-8.24 GHz) | Oui | **Non** (réservé apps natives, AirTag/HandOff) |
-| NFC (lecture en arrière-plan) | Oui | Non (Web NFC = Android Chrome seulement) |
-| Émetteurs radio (cellulaire 5G, Wi-Fi 6, Bluetooth 5.0, UWB) | Oui | **Non** (aucun accès direct) |
-| Taptic Engine (moteur haptique 230 Hz) | Oui | **Non** (`navigator.vibrate` *n'est pas implémenté sur Safari iOS*) |
-| Speaker + écouteurs / AirPods | Oui | **Oui** (Web Audio API, jusqu'à 192 kHz) |
-| Affichage OLED ProMotion 120 Hz | Oui | **Oui** (peut être piloté à 120 Hz via `requestAnimationFrame`) |
+| Accéléromètre 3 axes (Bosch BMI270) | Oui | **Oui** — `DeviceMotionEvent` après `requestPermission()` iOS 13+ |
+| Gyroscope 3 axes | Oui | **Oui** — `DeviceOrientationEvent` après permission |
+| Magnétomètre (boussole) | Oui | Partiel — `alpha` (cap) exposé, pas la valeur µT calibrée |
+| Baromètre | Oui | Non (pas d'API web ni plugin Capacitor stable) |
+| Capteur de proximité / luminosité ambiante | Oui | Non (réservé OS) |
+| Caméra grand-angle + télé 5x + ultra grand-angle | Oui | Oui via `getUserMedia` (entitlement gratuit, prompt utilisateur) |
+| Micro multi-array | Oui | Oui via `getUserMedia` audio |
+| Scanner LiDAR | Oui | **Non** (ARKit, refactor natif majeur) |
+| Puce U2 (Ultra-Wideband 2ᵉ gén) | Oui | **Non** (entitlement Apple dédié) |
+| NFC (lecture/écriture) | Oui | **Non** (entitlement « NFC Tag Reading » = payant) |
+| Émetteurs radio (5G, Wi-Fi 7, Bluetooth 5.3, UWB) | Oui | **Non** (aucun accès direct app) |
+| Taptic Engine 2ᵉ gén (CoreHaptics) | Oui | **Oui** — `@capacitor/haptics` (impact/notification/selection) |
+| Speaker + écouteurs / AirPods | Oui | **Oui** — Web Audio API jusqu'à 192 kHz |
+| Affichage OLED ProMotion 120 Hz | Oui | **Oui** — `requestAnimationFrame` cadence 120 Hz |
+| **Action Button** (16 Pro Max) | Oui | Configurable utilisateur côté iOS, pas pilotable par l'app sans entitlement |
+| **Camera Control button** (16 Pro Max) | Oui | Idem — pilotage app = entitlement payant |
+| Stockage chiffré (KeyChain via UserDefaults) | Oui | **Oui** — `@capacitor/preferences` (KeyChain-backed) |
 
-**Conclusions opérationnelles** :
-1. **Le canal audio est le seul canal vraiment exploitable** sur iPhone Safari.
-   On y met l'effort principal : Web Audio API + binauraux + isochrones + 528 Hz.
-   Casque/écouteurs requis pour les binauraux.
-2. **Le canal visuel** (halo pulsé à fréquence Schumann) marche partout, gratis.
-3. **Le canal haptique** marche sur Android Chrome mais pas iOS Safari. On
-   l'implémente quand même (détection feature) avec un fallback gracieux.
-4. **Mouvement** : si l'utilisateur accorde la permission, on peut utiliser
-   l'amplitude du mouvement du téléphone comme entropie additionnelle
-   (« main qui tremble doucement » lors de l'émission). Optionnel, hors v1.
-5. **LiDAR, U1, NFC, Magnétomètre fin** : inaccessibles en Web. Pas de
-   bricolage pour faire semblant.
+**Conclusions opérationnelles pour l'app** :
+1. **Audio** — canal le plus dense : Web Audio API + binauraux + isochrones +
+   bourdon 528 Hz. Casque/écouteurs requis pour les binauraux.
+2. **Haptique** — désormais **vraie haptique CoreHaptics** via `@capacitor/haptics`,
+   pas `navigator.vibrate` (qui n'existe pas sur iOS). On déclenche un
+   `Haptics.impact()` à l'iso-Hz toute la durée de l'émission.
+3. **Visuel** — halo plein écran pulsé à la fréquence du signal, propulsé par
+   `requestAnimationFrame` qui sature à 120 Hz sur ProMotion.
+4. **Mouvement** — l'utilisateur accorde une fois la permission `NSMotionUsageDescription`,
+   et l'app **mixe les bytes flottants des dernières frames
+   accéléro/gyro/orientation dans le seed entropique** via XOR. Concrètement :
+   même si l'on rejouait la réponse ANU, la signature changerait suivant
+   comment l'utilisateur tient son téléphone. C'est utilisé dans le mode
+   « Recevoir » comme dans le mode « Émettre ».
+5. **Clé Mistral** — stockée localement dans `@capacitor/preferences`
+   (iOS adossé à `UserDefaults`, soutenu par le KeyChain pour les valeurs
+   sensibles). Jamais envoyée ailleurs qu'à `api.mistral.ai`.
+6. **LiDAR, U2, NFC, Action Button programmatique** — inaccessibles sans
+   payer le programme développeur. Pas de bricolage.
+
+### Pourquoi pas Push, HealthKit, App Groups, etc. ?
+
+Les entitlements suivants nécessitent un Apple Developer Program payant ou
+au moins un teamID provisionné par Apple, donc **impossibles** avec un
+compte gratuit signé via Sideloadly :
+- Push Notifications (APNs)
+- HealthKit
+- App Groups (partage entre apps de la même équipe)
+- Background fetch / processing
+- Sign in with Apple
+- iCloud / CloudKit
+- NFC Tag Reading / Background Tag Reading
+- U1/U2 Nearby Interaction
+- Associated Domains (universal links)
+
+L'app est conçue pour fonctionner **sans aucun de ces entitlements**. Tout
+tient dans la sandbox standard.
+
+### Distribution gratuite avec Sideloadly
+
+- L'app est compilée **non signée** sur GitHub Actions (`macos-latest`, gratuit).
+- L'utilisateur télécharge l'IPA depuis l'onglet *Actions* du dépôt.
+- Sideloadly (gratuit, macOS/Windows) re-signe le binaire avec l'Apple ID
+  gratuit de l'utilisateur. Le bundle ID est rebadgé automatiquement pour
+  éviter le conflit avec d'autres apps signées par le même Apple ID.
+- Le certificat dure **7 jours**. Au bout de 7 jours, on relance Sideloadly
+  qui ré-signe sans réinstaller — le `Preferences` (chat history + clé
+  Mistral) survit.
+- Limite Apple : **3 apps sideloadées simultanément** par Apple ID gratuit.
 
 ---
 
 ## 6. Synthèse — l'algorithme retenu
 
-Le **Studio d'intention** est désormais un chat émetteur · récepteur :
+Le **Studio d'intention** est un chat émetteur · récepteur, en single-page :
 
 1. **L'utilisateur écrit** une intention courte ou une question dans un champ
    conversationnel (UX comme ChatGPT, instinctif).
 2. **Émetteur** — quand l'utilisateur envoie, on lance *en parallèle* tous les
    canaux exploitables :
-   - Tirage d'entropie ANU QRNG (32 octets) → archétype + signature
+   - Échantillonnage de 32 bytes de bruit IMU (CoreMotion : accéléro + gyro
+     + orientation + timestamp ms) puis tirage d'entropie ANU QRNG (32 octets)
+     XOR avec les bytes IMU → archétype + signature SHA-256.
    - Audio Web Audio API : binaural (porteuse + offset choisi par
      l'archétype : alpha 10 Hz / gamma 40 Hz / theta-Schumann 7.83 Hz),
-     enveloppe ADSR douce, optionnellement bourdon 528 Hz à -18 dB
-   - Halo visuel : pulsation à la même fréquence que la couche audio
-   - Mistral (si clé présente) : génère un message d'affirmation
-     personnalisé qui *cite* l'intention de l'utilisateur
+     enveloppe ADSR douce, optionnellement bourdon 528 Hz à -22 dB.
+   - Halo visuel : pulsation à la même fréquence que la couche audio,
+     cadencée par `requestAnimationFrame` (jusqu'à 120 Hz sur ProMotion).
+   - **Haptique CoreHaptics** : `Haptics.impact()` toutes les `1/isoHz`
+     secondes pendant `duration_s`. Synchronisé avec l'iso-LFO.
+   - Mistral (si clé locale présente) : génère un message d'affirmation
+     personnalisé qui *cite* l'intention de l'utilisateur. Sinon → texte
+     d'archétype curé.
 3. **Récepteur** — l'utilisateur clique « Recevoir » : on relance une mesure
-   d'entropie ANU indépendante, on tire un archétype, Mistral le formule
-   comme une « lecture du signal » (sans prédiction d'avenir).
+   d'entropie ANU **indépendante**, mixée à un nouveau snapshot CoreMotion,
+   on tire un archétype, Mistral le formule comme une « lecture du signal »
+   (sans prédiction d'avenir).
 4. **Tout est non-bloquant** : les API peuvent rater (Mistral KO, ANU KO,
-   AudioContext suspendu) → fallback gracieux à chaque étage. Le chat
-   continue de fonctionner.
+   AudioContext suspendu, permission Motion refusée) → fallback gracieux à
+   chaque étage. Le chat continue de fonctionner.
 
 L'UX est **un fil de messages** (intention envoyée → réponse reçue), comme
-un journal de bord conversationnel. Beaucoup plus instinctif que deux
-onglets.
+un journal de bord conversationnel. Le chat est persisté localement
+(`@capacitor/preferences` → `UserDefaults` iOS) entre les sessions.
 
 ---
 

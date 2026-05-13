@@ -1,170 +1,20 @@
-import type { BionicSettings } from './apiTypes'
-import type { Document, Settings } from './types'
-
-const API_BASE: string =
-  (import.meta as unknown as { env?: { VITE_API_BASE?: string } }).env?.VITE_API_BASE ??
-  ''
-
-export async function parseFile(file: File): Promise<Document> {
-  const fd = new FormData()
-  fd.append('file', file)
-  const res = await fetch(`${API_BASE}/api/parse`, { method: 'POST', body: fd })
-  if (!res.ok) {
-    const detail = await safeDetail(res)
-    throw new Error(detail ?? `Parse failed (${res.status})`)
-  }
-  return (await res.json()) as Document
-}
-
-export async function exportDocument(
-  document: Document,
-  settings: Settings,
-  format: 'html' | 'docx' | 'txt',
-  title?: string,
-): Promise<Blob> {
-  const payload = {
-    document,
-    settings: settingsToBackend(settings),
-    format,
-    title: title ?? null,
-  }
-  const res = await fetch(`${API_BASE}/api/export`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  if (!res.ok) {
-    const detail = await safeDetail(res)
-    throw new Error(detail ?? `Export failed (${res.status})`)
-  }
-  return await res.blob()
-}
-
-export function settingsToBackend(s: Settings): BionicSettings {
-  return {
-    enabled: s.bionicEnabled,
-    fixation_ratio: s.fixationRatio,
-    min_word_length: s.minWordLength,
-    skip_short_words: s.skipShortWords,
-    use_color_instead_of_bold: s.useColorInsteadOfBold,
-    prefix_color: s.prefixColor,
-    color_vowels: s.colorVowels,
-    vowel_color: s.vowelColor,
-    saccade_adaptive: s.saccadeAdaptive,
-    eye_anchor: s.eyeAnchor,
-    eye_anchor_color: s.eyeAnchorColor,
-    phrase_chunking: s.phraseChunking,
-    phrase_chunk_size: s.phraseChunkSize,
-    pos_coloring: s.posColoring,
-    pos_color: s.posColor,
-  }
-}
-
 /**
- * Apply bionic transformation directly on the user's original file bytes.
+ * The previous backend (FastAPI) has been removed: the app is now 100 %
+ * client-side and bundles everything as an iOS .ipa via Capacitor.
  *
- * Preserves images, tables, charts, embedded objects, formulas (XLSX),
- * animations (PPTX), fonts, colors, headers/footers, and the document's
- * overall structure. The output file's format always matches the source
- * format.
+ * This file is kept only as a thin adapter that re-exports the local engine
+ * under the same names the components used to import, so the migration is
+ * minimally invasive.
  */
-export async function exportDocumentInplace(
-  file: File,
-  settings: Settings,
-): Promise<Blob> {
-  const fd = new FormData()
-  fd.append('file', file)
-  fd.append('settings', JSON.stringify(settingsToBackend(settings)))
-  const res = await fetch(`${API_BASE}/api/export-inplace`, {
-    method: 'POST',
-    body: fd,
-  })
-  if (!res.ok) {
-    const detail = await safeDetail(res)
-    throw new Error(detail ?? `In-place export failed (${res.status})`)
-  }
-  return await res.blob()
-}
 
-export const INPLACE_FORMATS = new Set(['pdf', 'docx', 'pptx', 'xlsx'])
+export type {
+  Archetype,
+  ChatTurn,
+  WaveRecipe,
+  WaveSignal,
+} from './lib/quantum'
 
-export function getExtension(filename: string): string {
-  const i = filename.lastIndexOf('.')
-  return i === -1 ? '' : filename.slice(i + 1).toLowerCase()
-}
-
-async function safeDetail(res: Response): Promise<string | null> {
-  try {
-    const j = await res.json()
-    return typeof j?.detail === 'string' ? j.detail : null
-  } catch {
-    return null
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Intention Studio (quantum-entropy chat émetteur · récepteur)
-// ---------------------------------------------------------------------------
-
-export interface WaveRecipe {
-  band: string
-  carrier_hz: number
-  binaural_offset_hz: number
-  isochronic_hz: number
-  visual_hz: number
-  bourdon_hz: number
-  bourdon_gain_db: number
-  duration_s: number
-  label: string
-}
-
-export interface WaveSignal {
-  archetype: {
-    code: string
-    name: string
-    tone: string
-    band: string
-    reflection: string
-  }
-  message: string
-  signature: string
-  source: 'anu_qrng' | 'os_csprng'
-  used_llm: boolean
-  timestamp: number
-  recipe: WaveRecipe
-  mode: 'emit' | 'receive'
-}
-
-export interface ChatTurn {
-  role: 'user' | 'assistant'
-  content: string
-}
-
-export async function emitWave(intention: string, history: ChatTurn[] = []): Promise<WaveSignal> {
-  const res = await fetch(`${API_BASE}/api/wave/emit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ intention, history }),
-  })
-  if (!res.ok) {
-    const detail = await safeDetail(res)
-    throw new Error(detail ?? `Émission échouée (${res.status})`)
-  }
-  return (await res.json()) as WaveSignal
-}
-
-export async function receiveWave(
-  question: string,
-  history: ChatTurn[] = [],
-): Promise<WaveSignal> {
-  const res = await fetch(`${API_BASE}/api/wave/receive`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, history }),
-  })
-  if (!res.ok) {
-    const detail = await safeDetail(res)
-    throw new Error(detail ?? `Réception échouée (${res.status})`)
-  }
-  return (await res.json()) as WaveSignal
-}
+export {
+  emitIntention as emitWave,
+  receiveSignal as receiveWave,
+} from './lib/quantum'

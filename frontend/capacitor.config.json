@@ -1,0 +1,13 @@
+{
+  "appId": "com.albindalhaircontact.onde",
+  "appName": "Onde",
+  "webDir": "dist",
+  "ios": {
+    "scheme": "Onde",
+    "contentInset": "always"
+  },
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  }
+}

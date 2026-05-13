@@ -1,33 +1,30 @@
 /**
- * waveEngine — the parallel "tout en même temps" multi-channel orchestrator.
+ * waveEngine — multi-channel parallel orchestrator.
  *
- * Given a `WaveRecipe` produced by the backend (which itself derives its
- * parameters from real quantum entropy and a research-backed frequency
- * table — see RESEARCH_WAVES.md), this module fires the following
- * channels in parallel:
+ * For a given `WaveRecipe`, fires three channels at once:
  *
- *   1. Audio channel — Web Audio API binaural beat (left ear and right ear
- *      get the same carrier ± offset/2 Hz), modulated by an isochronic
- *      amplitude pulse, and underlain by a quiet 528 Hz bourdon.
- *      Casque/écouteurs required for the binaural effect.
- *   2. Visual channel — a CSS-driven pulse at the same Hz (handled by the
- *      caller via the `pulse_hz` getter; exposed here for convenience).
- *   3. Haptic channel — `navigator.vibrate` with a pattern matched to the
- *      isochronic period. Only fires when the API exists (Android Chrome,
- *      not iOS Safari). Gracefully no-op otherwise.
+ *   1. Audio   — Web Audio binaural beat (carrier ± offset/2 Hz, panned
+ *                hard-L / hard-R) + isochronic LFO + a quiet 528 Hz bourdon.
+ *   2. Visual  — `recipe.visual_hz` returned for the React-side halo pulse.
+ *   3. Haptic  — Capacitor Haptics (CoreHaptics on iOS) on the same isochronic
+ *                frequency. Falls back to navigator.vibrate when Capacitor
+ *                isn't available (e.g. desktop preview). Silent no-op on
+ *                desktop Safari.
  *
- * The whole orchestration is best-effort and never throws to the caller:
+ * Honest claims (see RESEARCH_WAVES.md):
+ *   - The binaural offset values (6 / 7.83 / 10 / 18 / 40 Hz) match EEG bands
+ *     reported in peer-reviewed work. Whether they actually entrain the
+ *     brain at those frequencies is debated; we play them at low volume
+ *     because the user *asked for* the experience, not as a medical claim.
+ *   - The 528 Hz bourdon is layered very quietly (−22 dB) per Akimoto et al.
+ *     (*Health* 2018) which observed a small cortisol-reduction effect.
  *
- *   - If the browser blocks the AudioContext until a user gesture, we
- *     resume it lazily on `start()`.
- *   - If `navigator.vibrate` is absent, we skip the haptic channel.
- *   - If anything else fails we log and continue.
- *
- * The user controls everything: they can stop at any moment via `stop()`,
- * and we never auto-play on page load.
+ * The engine never throws; failures are logged and the next channel still
+ * fires. The caller can always stop via `stopWave()`.
  */
 
-import type { WaveRecipe } from '../api'
+import type { WaveRecipe } from './quantum'
+import { startHapticPulse } from './sensors'
 
 interface ActiveOscillators {
   ctx: AudioContext
@@ -37,21 +34,11 @@ interface ActiveOscillators {
   isoGain: GainNode
   masterGain: GainNode
   endTimer: number | null
-  vibrationActive: boolean
+  stopHaptics: () => void
 }
 
-/** Singleton state for the active emission/reception. */
 let active: ActiveOscillators | null = null
 
-/** Whether haptic vibration is supported on this device/browser. */
-export function hasHaptics(): boolean {
-  return (
-    typeof navigator !== 'undefined' &&
-    typeof navigator.vibrate === 'function'
-  )
-}
-
-/** Whether the browser has Web Audio. */
 export function hasAudio(): boolean {
   if (typeof window === 'undefined') return false
   return (
@@ -71,12 +58,8 @@ function newContext(): AudioContext {
 /**
  * Start a wave-engine emission. Stops any prior emission first.
  *
- * Returns immediately (it does NOT await the duration). The emission
- * will auto-stop after `recipe.duration_s` seconds unless the caller
- * calls `stop()` first.
- *
- * @param recipe - WaveRecipe coming from the backend (`emitWave` / `receiveWave`).
- * @param volume - Master gain (0..1). Defaults to 0.18 (gentle).
+ * Returns immediately. Auto-stops after `recipe.duration_s` seconds unless
+ * the caller calls `stopWave()` first.
  */
 export async function startWave(
   recipe: WaveRecipe,
@@ -84,7 +67,20 @@ export async function startWave(
 ): Promise<void> {
   stopWave()
   if (!hasAudio()) {
-    fireHaptic(recipe)
+    // No audio engine, but we can still vibrate.
+    const stopHaptics = startHapticPulse(recipe.isochronic_hz, recipe.duration_s)
+    active = {
+      ctx: undefined as unknown as AudioContext,
+      carrierLeft: undefined as unknown as OscillatorNode,
+      carrierRight: undefined as unknown as OscillatorNode,
+      bourdon: null,
+      isoGain: undefined as unknown as GainNode,
+      masterGain: undefined as unknown as GainNode,
+      endTimer: window.setTimeout(() => {
+        active = null
+      }, (recipe.duration_s + 0.2) * 1000),
+      stopHaptics,
+    }
     return
   }
   try {
@@ -93,14 +89,13 @@ export async function startWave(
       try {
         await ctx.resume()
       } catch {
-        // ignore — some browsers require a user gesture; we'll still try
+        // ignore — iOS sometimes needs another gesture
       }
     }
 
     const now = ctx.currentTime
     const half = recipe.binaural_offset_hz / 2
 
-    // === Carrier oscillators (binaural beat) ===
     const carrierLeft = ctx.createOscillator()
     const carrierRight = ctx.createOscillator()
     carrierLeft.type = 'sine'
@@ -113,16 +108,14 @@ export async function startWave(
     leftPan.pan.value = -1
     rightPan.pan.value = 1
 
-    // Isochronic amplitude envelope — sin² at isochronic_hz, peak 1.
-    // We bake the envelope into a periodic gain LFO that modulates a
-    // shared isoGain node sitting before the master.
+    // Isochronic envelope: sine LFO biased to 0..1.
     const isoGain = ctx.createGain()
     isoGain.gain.value = 0.0
     const lfo = ctx.createOscillator()
     lfo.type = 'sine'
     lfo.frequency.value = recipe.isochronic_hz
     const lfoDepth = ctx.createGain()
-    lfoDepth.gain.value = 0.5 // sine swings -0.5..0.5 → offset to 0..1
+    lfoDepth.gain.value = 0.5
     const lfoBias = ctx.createConstantSource()
     lfoBias.offset.value = 0.5
     lfo.connect(lfoDepth)
@@ -131,7 +124,6 @@ export async function startWave(
     lfo.start(now)
     lfoBias.start(now)
 
-    // Master gain — fade in / fade out to avoid clicks.
     const masterGain = ctx.createGain()
     const fadeS = 0.6
     masterGain.gain.setValueAtTime(0.0001, now)
@@ -142,7 +134,6 @@ export async function startWave(
     masterGain.gain.setValueAtTime(volume, now + recipe.duration_s - fadeS)
     masterGain.gain.exponentialRampToValueAtTime(0.0001, now + recipe.duration_s)
 
-    // Wire carriers → pan → isoGain → masterGain → destination
     carrierLeft.connect(leftPan).connect(isoGain)
     carrierRight.connect(rightPan).connect(isoGain)
     isoGain.connect(masterGain).connect(ctx.destination)
@@ -152,11 +143,9 @@ export async function startWave(
     carrierLeft.stop(now + recipe.duration_s + 0.05)
     carrierRight.stop(now + recipe.duration_s + 0.05)
 
-    // === 528 Hz bourdon (very quiet underlying texture) ===
     let bourdon: OscillatorNode | null = null
     try {
       const bourdonGain = ctx.createGain()
-      // db → linear ratio
       bourdonGain.gain.value = Math.pow(10, recipe.bourdon_gain_db / 20)
       bourdon = ctx.createOscillator()
       bourdon.type = 'sine'
@@ -165,9 +154,10 @@ export async function startWave(
       bourdon.start(now)
       bourdon.stop(now + recipe.duration_s + 0.05)
     } catch (e) {
-      // bourdon is optional, ignore failures
       void e
     }
+
+    const stopHaptics = startHapticPulse(recipe.isochronic_hz, recipe.duration_s)
 
     const endTimer = window.setTimeout(() => {
       try {
@@ -186,14 +176,23 @@ export async function startWave(
       isoGain,
       masterGain,
       endTimer,
-      vibrationActive: false,
+      stopHaptics,
     }
-
-    fireHaptic(recipe)
   } catch (e) {
-    // Audio is best effort; never bubble up to user.
     console.warn('waveEngine: audio start failed', e)
-    fireHaptic(recipe)
+    const stopHaptics = startHapticPulse(recipe.isochronic_hz, recipe.duration_s)
+    active = {
+      ctx: undefined as unknown as AudioContext,
+      carrierLeft: undefined as unknown as OscillatorNode,
+      carrierRight: undefined as unknown as OscillatorNode,
+      bourdon: null,
+      isoGain: undefined as unknown as GainNode,
+      masterGain: undefined as unknown as GainNode,
+      endTimer: window.setTimeout(() => {
+        active = null
+      }, (recipe.duration_s + 0.2) * 1000),
+      stopHaptics,
+    }
   }
 }
 
@@ -203,58 +202,35 @@ export function stopWave(): void {
   const a = active
   active = null
   try {
-    if (a.endTimer != null) window.clearTimeout(a.endTimer)
-    a.carrierLeft.stop()
-    a.carrierRight.stop()
+    a.stopHaptics()
+  } catch {
+    // ignore
+  }
+  if (a.endTimer != null) {
+    try {
+      window.clearTimeout(a.endTimer)
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    a.carrierLeft?.stop()
+    a.carrierRight?.stop()
     a.bourdon?.stop()
   } catch {
     // already stopped
   }
   try {
-    a.ctx.close()
+    a.ctx?.close()
   } catch {
     // ignore
   }
-  if (a.vibrationActive && hasHaptics()) {
-    try {
-      navigator.vibrate(0)
-    } catch {
-      // ignore
-    }
-  }
 }
 
-/** Whether a wave is currently playing. */
 export function isPlaying(): boolean {
   return active !== null
 }
 
-/** Get the visual pulse Hz (used by the IntentionStudio component). */
 export function visualPulseHz(recipe: WaveRecipe): number {
   return recipe.visual_hz
-}
-
-function fireHaptic(recipe: WaveRecipe): void {
-  if (!hasHaptics()) return
-  // Translate the isochronic frequency into a Vibration-API pattern.
-  // We want short pulses at the same Hz as the iso-LFO, for the duration.
-  const periodMs = 1000 / recipe.isochronic_hz
-  const onMs = Math.max(8, Math.round(periodMs * 0.3))
-  const offMs = Math.max(8, Math.round(periodMs - onMs))
-  const totalCycles = Math.min(
-    240,
-    Math.max(4, Math.round(recipe.duration_s / (periodMs / 1000))),
-  )
-  const pattern: number[] = []
-  for (let i = 0; i < totalCycles; i++) {
-    pattern.push(onMs, offMs)
-  }
-  try {
-    navigator.vibrate(pattern)
-    if (active) {
-      active.vibrationActive = true
-    }
-  } catch {
-    // ignore — Vibration API may throw on iOS Safari (no-op there anyway)
-  }
 }

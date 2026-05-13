@@ -1,142 +1,151 @@
-import { BookOpenText, Compass, Radio, Sliders } from 'lucide-react'
+import { BookOpenText, Radio, Sparkles, Waves } from 'lucide-react'
 import { useApp } from '../store'
 import { THEMES } from '../types'
 
 /**
- * Landing page — first thing the user sees on launch.
+ * Landing page — the only screen between launch and use.
  *
- * Asks: do you want a guided experience (the right thing pre-chosen for you),
- * or do you want full control (every knob exposed)?
+ * Two big choices, no calibration, no ADHD wizard:
  *
- * No file upload, no document state, no toolbar. Just two big choices.
+ *   Lecture   → upload a document and read it with bionic transformation.
+ *   Intention → open the chat-style emitter/receiver studio with
+ *                quantum entropy + multi-channel waves + optional Mistral.
  */
 export default function WelcomePage() {
-  const { setMode, onboardingDone, profile } = useApp()
+  const { setMode } = useApp()
   const theme = THEMES.paper
 
   return (
     <div
-      className="h-screen w-full flex items-center justify-center px-6 font-ui"
+      className="min-h-screen w-full flex items-center justify-center px-6 font-ui relative overflow-hidden"
       style={{ background: theme.bg, color: theme.fg }}
     >
-      <div className="max-w-4xl w-full">
+      {/* Subtle accent backdrop */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-50"
+        style={{
+          background:
+            'radial-gradient(ellipse at 30% 20%, rgba(124,94,42,0.10) 0%, transparent 55%), radial-gradient(ellipse at 80% 80%, rgba(124,94,42,0.06) 0%, transparent 55%)',
+        }}
+      />
+
+      <div className="max-w-3xl w-full relative z-10">
         <div className="flex items-center justify-center gap-3 mb-3">
           <BookOpenText className="w-7 h-7" style={{ color: theme.accent }} />
-          <h1 className="text-2xl font-semibold tracking-tight">Bionic Reader</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Bionic Reader</h1>
         </div>
-        <p className="text-center mb-1 opacity-80 text-sm">
-          Un lecteur pensé pour les cerveaux TDAH.
+        <p className="text-center mb-2 opacity-80 text-sm">
+          Un lecteur instinctif et un studio d'intention.
         </p>
-        <p className="text-center mb-10 opacity-60 text-xs max-w-xl mx-auto">
-          Lecture bionique + indicateur OVP + focus paragraphe + auto-pacing + synthèse vocale —
-          tout ce que la recherche en neurosciences de la lecture suggère, combiné en un seul outil.
+        <p className="text-center mb-12 opacity-55 text-xs max-w-xl mx-auto leading-relaxed">
+          D'un côté la lecture bionique pour absorber un texte sans friction. De
+          l'autre un chat émetteur · récepteur qui orchestre ondes audio,
+          halo visuel et entropie quantique en parallèle.
         </p>
 
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
+          {/* Card 1 — Lecture (the bionic reader) */}
           <button
-            onClick={() => setMode('guided')}
-            className="group rounded-2xl p-6 text-left transition-all hover:shadow-md focus:outline-none focus:ring-2"
+            onClick={() => setMode('reader')}
+            className="group rounded-3xl p-7 text-left transition-all hover:shadow-lg hover:translate-y-[-2px] focus:outline-none focus:ring-2 focus:ring-offset-2"
             style={{
               background: '#f5f1e8',
               border: `1px solid ${theme.border}`,
+              minHeight: 220,
             }}
           >
             <div className="flex items-center gap-3 mb-3">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                className="w-12 h-12 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110"
                 style={{ background: theme.accent + '22', color: theme.accent }}
               >
-                <Compass className="w-5 h-5" />
+                <BookOpenText className="w-6 h-6" />
               </div>
-              <h2 className="text-lg font-semibold">Mode guidé</h2>
-              <span
-                className="ml-auto text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full"
-                style={{ background: theme.accent, color: 'white' }}
-              >
-                Recommandé
-              </span>
+              <h2 className="text-xl font-semibold">Lecture</h2>
             </div>
             <p className="text-sm opacity-80 leading-relaxed mb-3">
-              Calibration en 90 s : ASRS-6 OMS, test d&apos;attention (PVT), lecture courte.
-              On en déduit ton profil et son réglage.
+              Charge un PDF, DOCX, EPUB, TXT ou colle un texte. Lis avec préfixes
+              gras, OVP, paragraphe focus, synthèse vocale.
             </p>
-            <ul className="text-xs opacity-70 space-y-1.5">
-              <li>• 6 questions ASRS validées par l&apos;OMS</li>
-              <li>• Test psychomoteur de vigilance (PVT)</li>
-              <li>• Profil multi-dimensionnel + rationale</li>
+            <ul className="text-xs opacity-65 space-y-1.5">
+              <li>• 6 formats d'entrée, 4 formats d'export</li>
+              <li>• Export in-place fidèle (DOCX, PDF, PPTX, XLSX)</li>
+              <li>• Tous les réglages sont visibles, pas d'écran caché</li>
             </ul>
-            {onboardingDone && profile && (
-              <p className="text-xs mt-3 italic opacity-60">
-                Reprendre avec ton profil actuel : <strong>{profile}</strong>
-              </p>
-            )}
-          </button>
-
-          <button
-            onClick={() => setMode('expert')}
-            className="group rounded-2xl p-6 text-left transition-all hover:shadow-md focus:outline-none focus:ring-2"
-            style={{
-              background: '#eee9df',
-              border: `1px solid ${theme.border}`,
-            }}
-          >
-            <div className="flex items-center gap-3 mb-3">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ background: theme.fg + '15', color: theme.fg }}
-              >
-                <Sliders className="w-5 h-5" />
-              </div>
-              <h2 className="text-lg font-semibold">Mode expert</h2>
+            <div
+              className="mt-4 inline-flex items-center gap-1 text-xs font-medium opacity-60 group-hover:opacity-100 transition"
+              style={{ color: theme.accent }}
+            >
+              Ouvrir →
             </div>
-            <p className="text-sm opacity-80 leading-relaxed mb-3">
-              Toutes les options visibles, tous les sliders. Pour explorer chaque technique en détail.
-            </p>
-            <ul className="text-xs opacity-70 space-y-1.5">
-              <li>• Ratio de fixation, saccade adaptative, POS coloring</li>
-              <li>• 10 polices, 10 thèmes, overlays Irlen</li>
-              <li>• RSVP, TTS synchronisé, focus paragraphe, ruler</li>
-            </ul>
           </button>
 
+          {/* Card 2 — Studio d'intention */}
           <button
             onClick={() => setMode('intention')}
-            className="group rounded-2xl p-6 text-left transition-all hover:shadow-md focus:outline-none focus:ring-2"
+            className="group rounded-3xl p-7 text-left transition-all hover:shadow-lg hover:translate-y-[-2px] focus:outline-none focus:ring-2 focus:ring-offset-2 relative overflow-hidden"
             style={{
-              background: 'linear-gradient(135deg, #efe9da 0%, #e6dfca 100%)',
-              border: `1px solid ${theme.border}`,
+              background:
+                'linear-gradient(135deg, #2a2218 0%, #1a1612 100%)',
+              border: '1px solid rgba(212,168,84,0.32)',
+              color: '#ebe2cf',
+              minHeight: 220,
             }}
           >
-            <div className="flex items-center gap-3 mb-3">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ background: '#7c5e2a22', color: '#7c5e2a' }}
-              >
-                <Radio className="w-5 h-5" />
+            <div
+              aria-hidden
+              className="absolute inset-0 pointer-events-none opacity-60"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 70% 30%, rgba(212,168,84,0.18) 0%, transparent 60%)',
+              }}
+            />
+            <div className="relative">
+              <div className="flex items-center gap-3 mb-3">
+                <div
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110"
+                  style={{
+                    background: 'rgba(212,168,84,0.16)',
+                    color: '#d4a854',
+                    border: '1px solid rgba(212,168,84,0.30)',
+                  }}
+                >
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <h2 className="text-xl font-semibold">Studio d'intention</h2>
               </div>
-              <h2 className="text-lg font-semibold">Studio d&apos;intention</h2>
-              <span
-                className="ml-auto text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full"
-                style={{ background: '#7c5e2a', color: 'white' }}
+              <p className="text-sm opacity-80 leading-relaxed mb-3">
+                Pose une intention dans un chat, reçois un signal lu par
+                entropie quantique réelle (ANU QRNG) + ondes audio synchronisées.
+              </p>
+              <ul className="text-xs opacity-65 space-y-1.5">
+                <li className="flex items-center gap-2">
+                  <Waves className="w-3 h-3 flex-shrink-0" />
+                  Binaural alpha · gamma · Schumann 7.83 Hz
+                </li>
+                <li className="flex items-center gap-2">
+                  <Radio className="w-3 h-3 flex-shrink-0" />
+                  22 archétypes, IA optionnelle (Mistral)
+                </li>
+                <li className="flex items-center gap-2">
+                  <Sparkles className="w-3 h-3 flex-shrink-0" />
+                  Halo visuel et haptique synchronisés
+                </li>
+              </ul>
+              <div
+                className="mt-4 inline-flex items-center gap-1 text-xs font-medium opacity-80 group-hover:opacity-100 transition"
+                style={{ color: '#d4a854' }}
               >
-                Nouveau
-              </span>
+                Entrer →
+              </div>
             </div>
-            <p className="text-sm opacity-80 leading-relaxed mb-3">
-              Émetteur · récepteur. Une intention que tu poses, un signal tiré d&apos;entropie
-              quantique réelle (ANU QRNG), un message court qui te revient.
-            </p>
-            <ul className="text-xs opacity-70 space-y-1.5">
-              <li>• Fluctuations du vide quantique (ANU)</li>
-              <li>• 22 archétypes réflexifs</li>
-              <li>• Affirmation personnalisée (IA optionnelle)</li>
-            </ul>
           </button>
         </div>
 
-        <p className="text-center text-[11px] opacity-50 mt-10">
-          Tu peux basculer entre les deux modes à tout moment. Tes fichiers ne sont jamais
-          stockés sur le serveur.
+        <p className="text-center mt-10 text-[11px] opacity-45">
+          Aucune calibration clinique, aucune donnée personnelle envoyée — la
+          conversation reste locale (sauf si Mistral est activé).
         </p>
       </div>
     </div>

@@ -284,8 +284,8 @@ function AdvancedPanel({ settings, setSettings }: PanelProps) {
     <>
       <Section title="Techniques avancées (conseil d'experts)">
         <p className="text-xs text-stone-500">
-          Combinaison de techniques issues de la recherche en neurosciences de la lecture, design
-          d&apos;information et clinique TDAH. Voir COUNCIL.md du repo.
+          Combinaison de techniques issues de la recherche en neurosciences de
+          la lecture et du design d&apos;information.
         </p>
         <Toggle
           label="Point OVP (Dehaene)"
